@@ -1,5 +1,6 @@
 from typing import Union
 
+from tortoise.contrib.pydantic import pydantic_model_creator
 from tortoise.exceptions import DoesNotExist
 from tortoise.models import Model
 from tortoise import fields
@@ -31,6 +32,9 @@ class AccountGroup(Model):
 
     accounts: fields.ReverseRelation["AccountRecord"]
 
+    class PydanticMeta:
+        exclude = ["user"]
+
     # @classmethod
     # async def get_default_grou(cls, ) -> Union[Model, bool]:
     #     try:
@@ -52,11 +56,12 @@ class AccountRecord(Model):
     description = fields.CharField(max_length=255)
     login = fields.CharField(max_length=255)
     password = fields.CharField(max_length=1024)
+    url = fields.CharField(max_length=255, null=True)
     modified = fields.DatetimeField(auto_now=True)
     is_encrypt = fields.BooleanField(default=False)
 
     group: fields.ForeignKeyRelation[AccountGroup] = fields.ForeignKeyField(
-        "db.AccountGroup", related_name="accounts", to_field="uid"
+        "db.AccountGroup", related_name="accounts", to_field="uid", null=True
     )
     user: fields.ForeignKeyRelation[User] = fields.ForeignKeyField(
         "db.User", related_name="accounts", to_field="id"
@@ -64,8 +69,7 @@ class AccountRecord(Model):
 
     # Defining ``__str__`` is also optional, but gives you pretty
     # represent of model in debugger and interpreter
-    def __str__(self):
-        return self.description
 
-    def __dict__(self):
-        return {}
+
+AccountGroup_Pydantic = pydantic_model_creator(AccountGroup)
+AccountRecord_Pydantic = pydantic_model_creator(AccountRecord)

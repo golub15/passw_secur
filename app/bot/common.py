@@ -12,7 +12,26 @@ from typing import *
 
 from aiogram_dialog.widgets.widget_event import ensure_event_processor
 
+from app.bot.states import AccountSG
+
 CLOSE_DIALOG = State("close_dialog")
+
+from app.bot.states import GroupSG
+
+
+async def account_checked(callback: CallbackQuery, widget: Any,
+                          manager: DialogManager, item: str):
+    await manager.start(AccountSG.MAIN_STATE, data={"uid": item})
+
+
+async def create_account(callback: CallbackQuery, button: Button, manager: DialogManager):
+    password_manager = manager.middleware_data["password_manager"]
+    group_uid = None
+    if manager.current_context().state == GroupSG.MAIN_STATE:
+        group_uid = manager.dialog_data["uid"]
+
+    uid = await password_manager.create_account(group_uid=group_uid)
+    await manager.start(AccountSG.MAIN_STATE, data={"uid": uid})
 
 
 class MenuPoint(Window):
@@ -23,6 +42,7 @@ class MenuPoint(Window):
                  getter=None,
                  input_call: Union[OnClick, WidgetEventProcessor, None] = None,
                  is_input=False,
+                 back_text="⬅ назад",
                  width=1):
         self._getter = ensure_data_getter(getter)
         self._input_call = ensure_event_processor(input_call)
@@ -30,7 +50,7 @@ class MenuPoint(Window):
         self.back_state = back_state
         self._kb_width = width
 
-        back_button = Button(Const("Назад"), id="back", on_click=self.go_back) if back_state else None
+        back_button = Button(Const(back_text), id="back", on_click=self.go_back) if back_state else None
 
         super().__init__(
             *(widgets + (back_button,) if back_button else widgets),
@@ -100,6 +120,63 @@ class ItemSelectorWindow(MenuPoint):
             await manager.start(self.next_state, manager.dialog_data, mode=StartMode.NORMAL)
         else:
             await manager.switch_to(self.next_state)
+
+
+def edit_data_condition(data: Dict, widget: Whenable, manager: DialogManager):
+    return "input_data" in manager.dialog_data
+
+
+class ConfirmForm(MenuPoint):
+    def __init__(self,
+                 *widgets: WidgetSrc,
+                 state: State,
+                 back_state: Optional[State] = None,
+                 input_done=None,
+                 form_id: str = "confirm_form"
+                 ):
+        self._input_done = input_done
+        super().__init__(
+            *widgets,
+            Button(Const("✅ Да"), id=form_id, on_click=self._confirm_done),
+            back_state=back_state,
+            state=state,
+            back_text="❌ Отмена"
+        )
+
+    async def _confirm_done(self, callback: CallbackQuery, button: Button, dialog_manager: DialogManager):
+        dialog_manager.middleware_data["callback"] = callback
+        await self._input_done(**dialog_manager.middleware_data)
+
+
+class InputForm(MenuPoint):
+    def __init__(self,
+                 *widgets: WidgetSrc,
+                 state: State,
+                 back_state: Optional[State] = None,
+                 input_done=None,
+                 form_id: str = "save_data"
+                 ):
+        self._input_done = input_done
+        super().__init__(
+            *widgets,
+            Format("➡ <b>{dialog_data[input_data]}</b>", when=edit_data_condition),
+            Button(Const("💾 потвердить"), id=form_id, on_click=self.input_checker, when=edit_data_condition),
+            back_state=back_state,
+            state=state,
+            is_input=True
+        )
+
+    async def input_checker(self, callback: CallbackQuery, button: Button, dialog_manager: DialogManager):
+        inp_dat: str = dialog_manager.dialog_data["input_data"]
+        try:
+            dialog_manager.middleware_data["form_id"] = button.widget_id
+            dialog_manager.middleware_data["input_data"] = inp_dat
+
+            await self._input_done(**dialog_manager.middleware_data)
+            await callback.answer("✅")
+            await self.go_back(callback, button, dialog_manager)
+        except (AssertionError,) as msg:
+            await callback.answer(f"❌ {msg}", show_alert=True)
 
 
 async def bot_error_handler(event: ErrorEvent, dialog_manager: DialogManager):

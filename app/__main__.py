@@ -5,10 +5,12 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
+from aiogram.enums import ParseMode
 from aiogram.fsm.storage.memory import MemoryStorage
 
 from typing import *
 
+from aiogram.methods import SendChatAction
 from aiogram.types.update import Update
 from aiogram_dialog import DialogRegistry
 from tortoise import Tortoise, run_async
@@ -42,7 +44,7 @@ async def main():
 
     await run_orm()
 
-    bot = Bot(token="6027127761:AAFJC3xU-8MRgr70_cfxL020W7BmOYDhkuE")  # задаем токен
+    bot = Bot(token="6027127761:AAFJC3xU-8MRgr70_cfxL020W7BmOYDhkuE", parse_mode=ParseMode.HTML)  # задаем токен
 
     storage = MemoryStorage()  # хранилище сессий пользователя
     dp = Dispatcher(storage=storage)  # обработчик событий от telegram
@@ -68,6 +70,7 @@ async def main():
     async def database_transaction_middleware(handler, event: Update, data: Dict[str, Any]) -> Any:
         password_manager = await PasswordManager.by_telegram_id(telegram_id=data["event_from_user"].id)
         data["password_manager"] = password_manager
+       # await asyncio.sleep(1)
         async with get_lock(data["event_from_user"].id):
             return await handler(event, data)
 

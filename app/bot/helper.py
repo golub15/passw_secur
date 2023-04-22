@@ -35,10 +35,6 @@ class CustomMM(MessageManager):
                 pass
             return await self.send_message(bot, new_message)
 
-        if not self._message_changed(new_message, old_message):
-            # nothing changed: text, keyboard or media
-            return old_message
-
         if not self._can_edit(new_message, old_message):
             await self.remove_message_safe(bot, old_message)
             return await self.send_message(bot, new_message)
