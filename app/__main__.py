@@ -81,5 +81,5 @@ if __name__ == "__main__":
 """
 ssl_certificate /etc/letsencrypt/live/bli3lab.tech-0001/fullchain.pem; # managed by Certbot
 ssl_certificate_key /etc/letsencrypt/live/bli3lab.tech-0001/privkey.pem; # managed by Certbot
-
+failed to deploy a stack: failed to solve: process "/bin/sh -c pip3 install -r requirements.txt" did not complete successfully: exit code: 1
 """
