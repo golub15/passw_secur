@@ -1,2 +1,2 @@
-aiogram_dialog @ git+https://github.com/Tishka17/aiogram_dialog
-tortoise-orm
+aiogram-dialog==2.0.0b18
+tortoise-orm=0.19.3
