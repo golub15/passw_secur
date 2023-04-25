@@ -74,6 +74,7 @@ async def main():
 
 if __name__ == "__main__":
     try:
+        raise ValueError
         asyncio.run(main())
     except (KeyboardInterrupt, SystemExit):
         logging.error("Bot stopped!")
