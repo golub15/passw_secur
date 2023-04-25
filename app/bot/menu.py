@@ -6,7 +6,7 @@ from aiogram.filters import CommandStart
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 from aiogram_dialog import (
-    Dialog, LaunchMode, DialogManager, StartMode, DialogRegistry, )
+    Dialog, LaunchMode, DialogManager, StartMode, )
 from aiogram_dialog.widgets.kbd import SwitchTo, Start, Button, ScrollingGroup, Multiselect, Select, Group
 from aiogram_dialog.widgets.text import Const, Format
 
@@ -118,15 +118,14 @@ main_dialog = Dialog(
 )
 
 
-def register_dialogs(registry: DialogRegistry):
-    registry.register(main_dialog)
-    registry.register(account_dialog)
-    registry.register(group_dialog)
-
-
 @main_router.message(CommandStart())
 async def start(message: Message, dialog_manager: DialogManager, password_manager: PasswordManager):
     if await password_manager.welcome():
         await dialog_manager.start(MainSG.MAIN_STATE, mode=StartMode.RESET_STACK)
     else:
         await dialog_manager.start(MainSG.HELLO_STATE, mode=StartMode.RESET_STACK)
+
+
+main_router.include_router(main_dialog)
+main_router.include_router(account_dialog)
+main_router.include_router(group_dialog)

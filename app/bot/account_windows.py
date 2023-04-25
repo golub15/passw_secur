@@ -4,7 +4,7 @@ import logging
 
 from aiogram.types import CallbackQuery, Message, ErrorEvent, Update
 from aiogram_dialog import (
-    Dialog, Window, LaunchMode, DialogManager, DialogRegistry, StartMode, ChatEvent, ShowMode,
+    Dialog, Window, LaunchMode, DialogManager, StartMode, ChatEvent, ShowMode,
 )
 from aiogram_dialog.widgets.common import Whenable
 from aiogram_dialog.widgets.kbd import (

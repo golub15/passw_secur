@@ -12,11 +12,10 @@ from typing import *
 
 from aiogram.methods import SendChatAction
 from aiogram.types.update import Update
-from aiogram_dialog import DialogRegistry
+from aiogram_dialog import setup_dialogs
 from tortoise import Tortoise, run_async
-
 from app.bot.helper import CustomMM
-from app.bot.menu import register_dialogs, main_router
+from app.bot.menu import main_router
 from app.bot.common import MenuPoint, bot_error_handler
 from app.db import run_orm, close_orm
 
@@ -44,18 +43,15 @@ async def main():
 
     await run_orm()
 
-    bot = Bot(token="6027127761:AAFJC3xU-8MRgr70_cfxL020W7BmOYDhkuE", parse_mode=ParseMode.HTML)  # задаем токен
+    bot = Bot(token="5996072929:AAGvc4WllEqnl6E3p4ADasihAA-DOTzap_M", parse_mode=ParseMode.HTML)  # задаем токен
 
     storage = MemoryStorage()  # хранилище сессий пользователя
     dp = Dispatcher(storage=storage)  # обработчик событий от telegram
-
     dp.startup.register(on_startup)  # запуск бота
     dp.shutdown.register(on_shutdown)  # оствнов бота
     dp.errors.register(bot_error_handler)  # обработчик ошибок
-    dp.include_router(main_router)  # router(промежуточный объект) для обработки сообщений
-
-    registry = DialogRegistry(message_manager=CustomMM())  # регистер диалогов aiogram-dialog
-    register_dialogs(registry)  # регистрация
+    dp.include_router(main_router)  # router(промежуточный объект) для обработки сообщений и диалогов
+    setup_dialogs(dp, message_manager=CustomMM())  # регистрация диалогов aiogram-dialog
 
     s_lock = {}
 
@@ -70,11 +66,8 @@ async def main():
     async def database_transaction_middleware(handler, event: Update, data: Dict[str, Any]) -> Any:
         password_manager = await PasswordManager.by_telegram_id(telegram_id=data["event_from_user"].id)
         data["password_manager"] = password_manager
-       # await asyncio.sleep(1)
         async with get_lock(data["event_from_user"].id):
             return await handler(event, data)
-
-    registry.setup_dp(dp)
 
     await dp.start_polling(bot)
 
@@ -84,3 +77,9 @@ if __name__ == "__main__":
         asyncio.run(main())
     except (KeyboardInterrupt, SystemExit):
         logging.error("Bot stopped!")
+
+"""
+ssl_certificate /etc/letsencrypt/live/bli3lab.tech-0001/fullchain.pem; # managed by Certbot
+ssl_certificate_key /etc/letsencrypt/live/bli3lab.tech-0001/privkey.pem; # managed by Certbot
+
+"""
