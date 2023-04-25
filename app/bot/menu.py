@@ -52,7 +52,7 @@ async def default_group_getter(password_manager: PasswordManager, **kwargs):
 
 main_dialog = Dialog(
     MenuPoint(
-        Const("Привет, рады тебя видеть"),
+        Const("Привет, рады тебя видеть 🎨"),
         Button(Const("Начать"), id="next", on_click=set_welcome),
         state=MainSG.HELLO_STATE,
         getter=getter
