@@ -27,7 +27,7 @@ class AccountGroup(Model):
     is_pin = fields.BooleanField(default=False)
 
     user: fields.ForeignKeyRelation[User] = fields.ForeignKeyField(
-        "db.User", related_name="account_groups", to_field="id"
+        "models.User", related_name="account_groups", to_field="id"
     )
 
     accounts: fields.ReverseRelation["AccountRecord"]
@@ -61,10 +61,10 @@ class AccountRecord(Model):
     is_encrypt = fields.BooleanField(default=False)
 
     group: fields.ForeignKeyRelation[AccountGroup] = fields.ForeignKeyField(
-        "db.AccountGroup", related_name="accounts", to_field="uid", null=True
+        "models.AccountGroup", related_name="accounts", to_field="uid", null=True
     )
     user: fields.ForeignKeyRelation[User] = fields.ForeignKeyField(
-        "db.User", related_name="accounts", to_field="id"
+        "models.User", related_name="accounts", to_field="id"
     )
 
     # Defining ``__str__`` is also optional, but gives you pretty
