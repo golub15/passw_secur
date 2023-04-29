@@ -1,5 +1,4 @@
-version: '3.1'
 services:
-  web:
+  passw_bot:
     build: .
-    command: python3 -m app
+    image: passw_bot:0.1

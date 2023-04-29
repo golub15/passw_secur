@@ -1,2 +1,3 @@
 aiogram-dialog==2.0.0b18
 tortoise-orm==0.19.3
+asyncpg
