@@ -13,7 +13,12 @@ class User(Model):
     welcome = fields.BooleanField(default=False)
     created_at = fields.DatetimeField(auto_now_add=True)
 
+    public_key = fields.BinaryField(max_length=1024, null=True)
+    private_master_key = fields.BinaryField(max_length=1024, null=True)
+    # private_guest_key = fields.BinaryField(max_length=1024, null=True)
+
     accounts: fields.ReverseRelation["AccountRecord"]
+    shared_accounts: fields.ReverseRelation["AccountShared"]
     account_groups: fields.ReverseRelation["AccountGroup"]
 
 
@@ -54,11 +59,10 @@ class AccountRecord(Model):
     # id = fields.IntField(pk=True)
     uid = fields.UUIDField(pk=True)
     description = fields.CharField(max_length=255)
-    login = fields.CharField(max_length=255)
-    password = fields.CharField(max_length=1024)
-    url = fields.CharField(max_length=255, null=True)
+    login = fields.CharField(max_length=255, default="")
+    url = fields.CharField(max_length=255, default="")
     modified = fields.DatetimeField(auto_now=True)
-    is_encrypt = fields.BooleanField(default=False)
+    encrypted_password = fields.BinaryField(max_length=1024)
 
     group: fields.ForeignKeyRelation[AccountGroup] = fields.ForeignKeyField(
         "models.AccountGroup", related_name="accounts", to_field="uid", null=True
@@ -66,9 +70,21 @@ class AccountRecord(Model):
     user: fields.ForeignKeyRelation[User] = fields.ForeignKeyField(
         "models.User", related_name="accounts", to_field="id"
     )
+    shared: fields.ReverseRelation["AccountShared"]
 
     # Defining ``__str__`` is also optional, but gives you pretty
     # represent of model in debugger and interpreter
+
+
+class AccountShared(Model):
+    uid = fields.UUIDField(pk=True)
+    origin: fields.ForeignKeyRelation[User] = fields.ForeignKeyField(
+        "models.AccountRecord", related_name="shared", to_field="uid"
+    )
+    to_user: fields.ForeignKeyRelation[User] = fields.ForeignKeyField(
+        "models.User", related_name="shared_accounts", to_field="id"
+    )
+    encrypted_password = fields.BinaryField(max_length=1024, null=True)
 
 
 AccountGroup_Pydantic = pydantic_model_creator(AccountGroup)

@@ -1,19 +1,10 @@
-from logging import getLogger
-from typing import Optional, Union
-
+from typing import Optional
 from aiogram import Bot
 from aiogram_dialog.manager.message_manager import MessageManager
-from aiogram.types import (
-    CallbackQuery,
-    ContentType,
-    FSInputFile,
-    InputFile,
-    InputMedia,
-    Message,
-    URLInputFile,
-)
-
+from aiogram.types import Message
 from aiogram_dialog.api.entities import NewMessage, ShowMode
+
+from logging import getLogger
 
 logger = getLogger(__name__)
 
@@ -31,7 +22,7 @@ class CustomMM(MessageManager):
             )
             try:
                 await self.remove_message_safe(bot, old_message)
-            except Exception:
+            except Exception as e:
                 pass
             return await self.send_message(bot, new_message)
 

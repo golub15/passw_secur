@@ -1,0 +1,107 @@
+from aiogram import Router, Bot
+from aiogram.dispatcher.event.bases import UNHANDLED
+from aiogram.enums import ParseMode
+from aiogram.filters import CommandStart, Command
+from aiogram.types import Message, ErrorEvent, BotCommand, BotCommandScopeDefault
+from aiogram_dialog import DialogManager, StartMode
+from aiogram_dialog.api.exceptions import UnknownIntent
+
+from app.bot.dialogs.account import account_dialog
+from app.bot.dialogs.account_share import account_share_dialog
+# from app.bot.dialogs.common import mp_input_dialog
+from app.bot.dialogs.group import group_dialog
+from app.bot.dialogs.help import help_dialog
+from app.bot.dialogs.menu import main_dialog
+from app.bot.dialogs.settings import settings_dialog, change_mp_dialog
+from app.bot.states import MainSG, AccountSG, HelpSG
+from app.sevices.manager import PasswordManager
+
+main_router = Router()
+
+from aiogram import BaseMiddleware
+from aiogram.types import Message
+from typing import *
+
+
+class CounterMiddleware(BaseMiddleware):
+    def __init__(self) -> None:
+        self.counter = 0
+
+    async def __call__(
+            self,
+            handler: Callable[[Message, Dict[str, Any]], Awaitable[Any]],
+            event: Message,
+            data: Dict[str, Any]
+    ) -> Any:
+        self.counter += 1
+        data['counter'] = self.counter
+        return await handler(event, data)
+
+
+async def show_gui(dialog_manager: DialogManager, password_manager: PasswordManager, state=MainSG.MAIN_STATE):
+    if await password_manager.welcome():
+        await dialog_manager.start(state, mode=StartMode.RESET_STACK)
+    else:
+        await dialog_manager.start(MainSG.HELLO_STATE, mode=StartMode.RESET_STACK)
+
+
+# обработчик ошибок
+@main_router.errors()
+async def bot_error_handler(event: ErrorEvent, dialog_manager: DialogManager, password_manager: PasswordManager):
+    if isinstance(event.exception, UnknownIntent):
+        await event.update.callback_query.message.edit_text("Сообщение устарело")
+
+    await show_gui(dialog_manager, password_manager)
+
+
+users_commands = {
+    "menu": "Показать меню",
+    "gen_password": "Сгенерировать пароль",
+    "help": "Помощь",
+}
+
+
+async def setup_bot_commands(bot: Bot):
+    await bot.set_my_commands(
+        [
+            BotCommand(command=command, description=description)
+            for command, description in users_commands.items()
+        ],
+        scope=BotCommandScopeDefault(),
+    )
+
+
+@main_router.message(CommandStart())
+async def start(message: Message, dialog_manager: DialogManager, password_manager: PasswordManager):
+    await show_gui(dialog_manager, password_manager)
+
+
+@main_router.message(Command(commands=["help"]))
+async def start(message: Message, dialog_manager: DialogManager, password_manager: PasswordManager):
+    await message.delete()
+    await dialog_manager.start(HelpSG.MAIN_STATE, mode=StartMode.NEW_STACK)
+
+
+@main_router.message(Command(commands=["menu"]))
+async def start(message: Message, dialog_manager: DialogManager, password_manager: PasswordManager):
+    await message.delete()
+    await show_gui(dialog_manager, password_manager)
+
+
+@main_router.message(Command(commands=["gen_password"]))
+async def start(message: Message, dialog_manager: DialogManager, password_manager: PasswordManager):
+    await message.delete()
+    await dialog_manager.start(AccountSG.MAIN_STATE, data={"uid": await password_manager.create_account()})
+
+
+main_router.message.middleware(CounterMiddleware())
+
+# # подключение диалогов
+main_router.include_router(main_dialog)
+main_router.include_router(account_dialog)
+main_router.include_router(group_dialog)
+main_router.include_router(settings_dialog)
+main_router.include_router(change_mp_dialog)
+main_router.include_router(help_dialog)
+main_router.include_router(account_share_dialog)
+# main_router.include_router(mp_input_dialog)

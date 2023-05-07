@@ -1,30 +1,21 @@
-import asyncio
-import datetime
-import logging
-from operator import itemgetter
-
-from aiogram.types import CallbackQuery, Message, ErrorEvent, Update
-from aiogram_dialog import (
-    Dialog, Window, LaunchMode, DialogManager, StartMode, ChatEvent, ShowMode,
-)
-from aiogram_dialog.widgets.common import Whenable
-from aiogram_dialog.widgets.kbd import (
-    Start, Select, Row, Column, Back, Button, SwitchTo, Group, ScrollingGroup, Checkbox, ManagedCheckboxAdapter,
-)
+from aiogram.types import CallbackQuery
+from aiogram_dialog import Dialog, DialogManager
+from aiogram_dialog.widgets.kbd import Select, Button, SwitchTo, Group, ScrollingGroup, Checkbox, ManagedCheckboxAdapter
 from typing import *
 from aiogram_dialog.widgets.text import Const, Format
-from aiogram_dialog.widgets.utils import WidgetSrc, GetterVariant, ensure_data_getter
 
-from app.bot.common import MenuPoint, InputForm, CLOSE_DIALOG, create_account, account_checked, ConfirmForm
-from app.bot.states import MainSG, AccountSG, GroupSG
+from app.bot.dialogs.common import create_account, account_checked, on_dialog_start
+from app.bot.windows.input_forms import InputForm, ConfirmForm
+from app.bot.windows.menu_point import MenuPoint, CLOSE_DIALOG
 
+from app.bot.states import *
 from app.sevices.manager import PasswordManager
-from app.db.models import *
+from operator import itemgetter
 
 
 async def edit_group(input_data: str, dialog_manager: DialogManager, password_manager: PasswordManager,
                      **kwargs):
-    assert 1 < len(input_data) < 20, "Навание слишком коротко или велико"
+    assert 1 < len(input_data) < 20, "Длина имени должна быть от 1 до 20 символов"
     await password_manager.update_group(uid=dialog_manager.dialog_data["uid"],
                                         description=input_data)
 
@@ -38,8 +29,6 @@ async def data_getter(dialog_manager: DialogManager, **kwargs):
     return group_info
 
 
-async def on_dialog_start(start_data: Dict, manager: DialogManager):
-    manager.dialog_data.update(start_data)
 
 
 async def pin_changed(callback: CallbackQuery, checkbox: ManagedCheckboxAdapter, dialog_manager: DialogManager):
@@ -56,10 +45,22 @@ async def delete_group(callback: CallbackQuery, dialog_manager: DialogManager, p
 group_dialog = Dialog(
     MenuPoint(
         Format("📗 {description}\n"),
-        Const("Папка - это группа паролей"),
+        ScrollingGroup(
+            Select(
+                Format("🔑 {item[0]}"),
+                id="item_selector",
+                items="items",
+                item_id_getter=itemgetter(1),
+                on_click=account_checked
+            ),
+            width=1,
+            height=5,
+            hide_on_single_page=True,
+            id="scroll_passwords",
+        ),
         Group(
             Button(Const("➕ Создать запись"), id="add", on_click=create_account),
-            SwitchTo(Const("📗 Изменить имя"), id="create_record", state=GroupSG.EDIT_DESCRIPTION_STATE),
+            SwitchTo(Const("✏ Изменить имя"), id="create_record", state=GroupSG.EDIT_DESCRIPTION_STATE),
             Checkbox(
                 Const("❌ Открепить"),
                 Const("📌 Закрепить"),
@@ -69,18 +70,7 @@ group_dialog = Dialog(
             SwitchTo(Const("🚫 Удалить папку"), id="delete", state=GroupSG.DELETE_CONFIRM_STATE),
             width=2
         ),
-        ScrollingGroup(
-            Select(
-                Format("{item[0]}"),
-                id="item_selector",
-                items="items",
-                item_id_getter=itemgetter(1),
-                on_click=account_checked
-            ),
-            width=1,
-            height=5,
-            id="scroll_passwords",
-        ),
+
         back_state=CLOSE_DIALOG,
         state=GroupSG.MAIN_STATE,
         getter=data_getter
@@ -93,7 +83,7 @@ group_dialog = Dialog(
         form_id="group_add"
     ),
     ConfirmForm(
-        Const("⚠ Папка и аккаунты внутри будут потеряны"),
+        Const("⚠⚠ Папка и записи внутри будут безвозвратно потеряны"),
         state=GroupSG.DELETE_CONFIRM_STATE,
         back_state=GroupSG.MAIN_STATE,
         input_done=delete_group

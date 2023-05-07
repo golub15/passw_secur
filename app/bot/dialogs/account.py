@@ -1,0 +1,197 @@
+from operator import itemgetter
+from typing import Dict
+from aiogram.types import CallbackQuery, Message
+from aiogram_dialog import (
+    Dialog, DialogManager, )
+from aiogram_dialog.widgets.common import Whenable
+from aiogram_dialog.widgets.input import MessageInput
+from aiogram_dialog.widgets.text import Const, Format
+from aiogram_dialog.widgets.kbd import (
+    Button, SwitchTo, Group, Radio, ScrollingGroup, ManagedRadioAdapter, Select, Start
+)
+
+from app.bot.dialogs.common import show_msg, on_dialog_start
+from app.bot.states import AccountSG, AccountShareSG
+from app.bot.windows.input_forms import InputForm, ConfirmForm
+from app.bot.windows.menu_point import MenuPoint, CLOSE_DIALOG
+from app.sevices.exceptions import InvalidMasterPassword
+
+import re
+
+from app.sevices.manager import PasswordManager
+
+
+async def data_getter(dialog_manager: DialogManager, **kwargs):
+    password_manager: PasswordManager = dialog_manager.middleware_data["password_manager"]
+    account_info = await password_manager.get_account_info(dialog_manager.dialog_data["uid"])
+
+    account_info["url_btn_text"] = "➕ Добавить ссылку" if account_info["url"] == "" else "✏ Изменить ссылку"
+    account_info["login_btn_text"] = "➕ Добавить логин" if account_info["login"] == "" else "✏ Изменить логин"
+
+    return account_info
+
+
+async def group_edit_getter(dialog_manager: DialogManager, **kwargs):
+    password_manager: PasswordManager = dialog_manager.middleware_data["password_manager"]
+    account_data = await password_manager.get_account_info(dialog_manager.dialog_data["uid"])
+    if account_data["group_uid"] is not None:
+        group_radio: ManagedRadioAdapter = dialog_manager.find("group_radio")
+        if account_data["group_uid"] != group_radio.get_checked():
+            group_radio.widget.set_widget_data(dialog_manager, account_data["group_uid"])
+
+    return {"items": await password_manager.get_all_groups()}
+
+
+async def edit_item_save(input_data: str, form_id, dialog_manager: DialogManager, password_manager: PasswordManager,
+                         **kwargs):
+    uid = dialog_manager.dialog_data["uid"]
+    if form_id == "edit_login":
+        assert input_data == "" or 0 < len(input_data) < 20, "Длина логина должна быть от 1 до 20 символов"
+        assert input_data == "" or re.match(r'^\w+$',
+                                            input_data), "Логин должен состоять из латинских символов или цифры"
+        await password_manager.update_account(uid, login=input_data)
+    elif form_id == "edit_description":
+        assert 1 < len(input_data) < 20, "Длина имени должна быть от 1 до 20 символов"
+        await password_manager.update_account(uid, description=input_data)
+    elif form_id == "edit_url":
+        assert input_data == "" or 1 < len(input_data) < 40, "Длина ссылки должна быть от 1 до 20 символов"
+        await password_manager.update_account(uid, url=input_data)
+    elif form_id == "edit_password":
+        assert 1 < len(input_data) < 40, "Длина пароля должна быть от 1 до 20 символов"
+        await password_manager.update_account(uid, password=input_data)
+
+
+async def group_checked(callback: CallbackQuery, widget: ManagedRadioAdapter, dialog_manager: DialogManager,
+                        item_id: str):
+    password_manager: PasswordManager = dialog_manager.middleware_data["password_manager"]
+    await password_manager.update_account(dialog_manager.dialog_data["uid"], group_id=item_id)
+
+
+async def show_password_help(callback: CallbackQuery, button: Button, dialog_manager: DialogManager):
+    await callback.answer("Просто введите свой мастер пароль", show_alert=True)
+
+
+def group_description_condition(data: Dict, widget: Whenable, manager: DialogManager):
+    return data["group_description"] is not None
+
+
+def login_condition(data: Dict, widget: Whenable, manager: DialogManager):
+    return data["login"] != ""
+
+
+def url_condition(data: Dict, widget: Whenable, manager: DialogManager):
+    return data["url"] != ""
+
+
+def is_shared(data: Dict, widget: Whenable, manager: DialogManager):
+    return "is_shared" not in data
+
+
+async def show_password(event: Message, source: MessageInput, dialog_manager: DialogManager):
+    password_manager: PasswordManager = dialog_manager.middleware_data["password_manager"]
+    # todo: add validation
+    try:
+        password = await password_manager.get_account_password(dialog_manager.dialog_data["uid"], event.text)
+        await show_msg(f"<code>{password}</code>", event, time_out=4)
+    except InvalidMasterPassword:
+        await show_msg(f"❌ Неверный мастер пароль", event, time_out=2)
+
+
+async def delete_account(callback: CallbackQuery, dialog_manager: DialogManager, password_manager: PasswordManager,
+                         **kwargs):
+    await password_manager.delete_account(dialog_manager.dialog_data["uid"])
+    await dialog_manager.done()
+
+
+async def account_share(callback: CallbackQuery, widget, manager: DialogManager):
+    await manager.start(AccountShareSG.SHARE_STATE, data={"uid": manager.dialog_data["uid"]})
+
+
+account_dialog = Dialog(
+    MenuPoint(
+        Format("📗 {description}"),
+        Format("📂 {group_description}", when=group_description_condition),
+        Format("⏰ {modified_time_str}"),
+        Format("🙎 От ID={from_user_id}", when="from_user_id"),
+        Format("{url}", when=url_condition),
+        Const(" "),
+        Format("Логин: <code>{login}</code>", when=login_condition),
+        Button(Const("🔑 Показать пароль"), id="show_password", on_click=show_password_help),
+        Group(
+            SwitchTo(Format("{login_btn_text}"), id="edit_login", state=AccountSG.EDIT_LOGIN_STATE),
+            SwitchTo(Format("{url_btn_text}"), id="edit_url", state=AccountSG.EDIT_URL_STATE),
+            SwitchTo(Const("✏ Изменить имя"), id="edit_description", state=AccountSG.EDIT_DESCRIPTION_STATE),
+            SwitchTo(Const("✏ Изменить папку"), id="edit_group", state=AccountSG.EDIT_GROUP_STATE),
+            Button(Const("🙎 ‍Поделиться"), id="share", on_click=account_share),
+            SwitchTo(Const("✏ Изменить пароль"), id="edit_password", state=AccountSG.EDIT_PASSWORD_STATE),
+            width=2,
+            when=is_shared
+        ),
+        SwitchTo(Const("🚫 Удалить запись"), id="delete", state=AccountSG.DELETE_CONFIRM_STATE, when=is_shared),
+        is_input=True,
+        input_handler=show_password,
+        back_state=CLOSE_DIALOG,
+        state=AccountSG.MAIN_STATE,
+        getter=data_getter
+    ),
+    InputForm(
+        Const("Введите новый логин"),
+        Const("⚠ Только латиница и цифры"),
+        back_state=AccountSG.MAIN_STATE,
+        state=AccountSG.EDIT_LOGIN_STATE,
+        input_done=edit_item_save,
+        form_id="edit_login",
+        do_empty=True
+    ),
+    InputForm(
+        Const("Введите новый пароль"),
+        Const(" "),
+        Const("⚠ Всегда старайтесь делать надежный пароль, содержащий не менее 8 символов"),
+        back_state=AccountSG.MAIN_STATE,
+        state=AccountSG.EDIT_PASSWORD_STATE,
+        input_done=edit_item_save,
+        form_id="edit_password"
+    ),
+    InputForm(
+        Const("Введите новое имя"),
+        back_state=AccountSG.MAIN_STATE,
+        state=AccountSG.EDIT_DESCRIPTION_STATE,
+        input_done=edit_item_save,
+        form_id="edit_description"
+    ),
+    InputForm(
+        Const("Введите новую ссылку"),
+        back_state=AccountSG.MAIN_STATE,
+        state=AccountSG.EDIT_URL_STATE,
+        input_done=edit_item_save,
+        form_id="edit_url",
+        do_empty=True
+    ),
+    ConfirmForm(
+        Const("⚠ Запись будет безвозвратно потеряна"),
+        state=AccountSG.DELETE_CONFIRM_STATE,
+        back_state=AccountSG.MAIN_STATE,
+        input_done=delete_account
+    ),
+    MenuPoint(
+        Const("Выберите папку"),
+        ScrollingGroup(
+            Radio(
+                checked_text=Format("✅ 📂 {item[0]}"),
+                unchecked_text=Format("📂 {item[0]}"),
+                id="group_radio",
+                items="items",
+                item_id_getter=lambda x: x[1],
+                on_state_changed=group_checked
+            ),
+            width=1,
+            height=5,
+            id="scroll_group_radio",
+            hide_on_single_page=True
+        ),
+        state=AccountSG.EDIT_GROUP_STATE,
+        back_state=AccountSG.MAIN_STATE,
+        getter=group_edit_getter
+    ),
+    on_start=on_dialog_start
+)

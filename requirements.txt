@@ -1,3 +1,7 @@
 aiogram-dialog==2.0.0b18
 tortoise-orm==0.19.3
-asyncpg
+aioredis~=2.0.1
+redis=4.5.3
+asyncpg=0.27.0
+aiogram~=3.0.0b7
+cryptography~=40.0.2
