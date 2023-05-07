@@ -2,5 +2,8 @@ services:
   passw_bot:
     build: .
     image: passw_bot:0.1
-    env_file:
-      - .env
+    environment:
+      -TOKEN=123:123
+      #
+#    env_file:
+#      - .env
