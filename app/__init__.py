@@ -16,6 +16,7 @@ settings = Settings(
 
 __version__ = '0.0.1'
 
+
 if platform.system() == 'Windows':
     pass
     # asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
