@@ -1,0 +1,5 @@
+services:
+  passw_bot:
+    build: .
+    image: passw_bot:0.1
+    env_file: stack.env

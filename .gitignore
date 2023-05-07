@@ -190,7 +190,7 @@ celerybeat.pid
 *.sage.py
 
 # Environments
-.env
+stack.env
 .venv
 env/
 venv/
