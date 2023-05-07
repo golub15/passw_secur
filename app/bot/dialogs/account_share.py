@@ -75,7 +75,7 @@ account_share_dialog = Dialog(
     ),
     MenuPoint(
         Format("🙎‍ ID=<code>{dialog_data[share_user_id]}</code>"),
-        SwitchTo(Const("Удалить"), id="delete_share_user", state=AccountShareSG.SHARE_STATE,
+        SwitchTo(Const("❌ Удалить"), id="delete_share_user", state=AccountShareSG.SHARE_STATE,
                  on_click=delete_shared_user),
         back_state=AccountShareSG.SHARE_STATE,
         state=AccountShareSG.SHARE_USER_INFO_STATE,

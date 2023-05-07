@@ -13,10 +13,9 @@ from aiogram.types.update import Update
 from aiogram_dialog import setup_dialogs
 from app.bot.helper import CustomMM
 from app.db import run_orm, close_orm
-
 from app.bot import main_router, bot_error_handler, setup_bot_commands
-
 from app.sevices.manager import PasswordManager
+from app import settings
 
 """
 1. Форматированеи текста и испр ошибок
@@ -50,12 +49,13 @@ async def main():
 
     await run_orm()
 
-    bot = Bot(token="6027127761:AAFJC3xU-8MRgr70_cfxL020W7BmOYDhkuE", parse_mode=ParseMode.HTML)  # задаем токен
+    bot = Bot(token=settings.TOKEN, parse_mode=ParseMode.HTML)  # задаем токен
 
-    if False:
+    if settings.USE_REDIS:
         storage = RedisStorage(
-            redis=await aioredis.from_url("redis://localhost", db=1),
-            key_builder=DefaultKeyBuilder(with_destiny=True),
+            redis=await aioredis.Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT, db=0,
+                                       password=settings.REDIS_PASSWORD),
+            key_builder=DefaultKeyBuilder(with_destiny=True)
         )
     else:
         storage = MemoryStorage()
@@ -85,7 +85,10 @@ async def main():
         async with get_lock(data["event_from_user"].id):
             return await handler(event, data)
 
-    await dp.start_polling(bot)
+    if settings.USE_WEBHOOK:
+        pass
+    else:
+        await dp.start_polling(bot)
 
 
 if __name__ == "__main__":

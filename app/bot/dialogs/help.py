@@ -12,11 +12,11 @@ from app.bot.helper import CustomMM
 from app.bot.states import *
 from app.bot.windows.menu_point import MenuPoint
 
-text = """
-📃 1 Страница - Регистрация в боте 
-📃 2 Страница - Создание записи (аккаунта) в менеджере паролей..
-
-"""
+text = {
+    1: "📃 1 Страница - Регистрация в боте\n📃 2 Страница - Создание и редактироавние записи (пароля)",
+    2: "",
+    3: "",
+}
 
 
 async def paging_getter(dialog_manager: DialogManager, **_kwargs):
@@ -24,7 +24,7 @@ async def paging_getter(dialog_manager: DialogManager, **_kwargs):
     return {
         "pages": 5,
         "current_page": current_page + 1,
-        "info": text,
+        "info": text[current_page + 1],
     }
 
 

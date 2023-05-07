@@ -50,7 +50,6 @@ async def change_tz(input_data: str, dialog_manager: DialogManager, password_man
             delta_hour = 24 - delta_hour
 
         await password_manager.settings.save()
-
         return f'✅ Ваш часовой пояс UTC{"+" if delta_hour >= 0 else "-"}{abs(delta_hour)}'
     except ValueError:
         raise ValueError("Неверный формат времени")
