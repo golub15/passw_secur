@@ -1,5 +1,6 @@
 services:
   passw_bot:
+    pull_policy: build
     build: .
     image: passw_bot:0.1
-    env_file: .env
+    env_file: stack.env
