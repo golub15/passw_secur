@@ -1,7 +1,10 @@
+import logging
+
 from aiogram import Router, Bot
 from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.enums import ParseMode
 from aiogram.filters import CommandStart, Command
+from aiogram.handlers import ErrorHandler
 from aiogram.types import Message, ErrorEvent, BotCommand, BotCommandScopeDefault
 from aiogram_dialog import DialogManager, StartMode
 from aiogram_dialog.api.exceptions import UnknownIntent
@@ -17,6 +20,8 @@ from app.bot.states import MainSG, AccountSG, HelpSG
 from app.sevices.manager import PasswordManager
 
 main_router = Router()
+
+logger = logging.getLogger(__name__)
 
 from aiogram import BaseMiddleware
 from aiogram.types import Message
@@ -50,7 +55,6 @@ async def show_gui(dialog_manager: DialogManager, password_manager: PasswordMana
 async def bot_error_handler(event: ErrorEvent, dialog_manager: DialogManager, password_manager: PasswordManager):
     if isinstance(event.exception, UnknownIntent):
         await event.update.callback_query.message.edit_text("Сообщение устарело")
-
     await show_gui(dialog_manager, password_manager)
 
 
@@ -94,7 +98,7 @@ async def start(message: Message, dialog_manager: DialogManager, password_manage
     await dialog_manager.start(AccountSG.MAIN_STATE, data={"uid": await password_manager.create_account()})
 
 
-main_router.message.middleware(CounterMiddleware())
+# main_router.message.middleware(CounterMiddleware())
 
 # # подключение диалогов
 main_router.include_router(main_dialog)

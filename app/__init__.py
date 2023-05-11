@@ -8,7 +8,7 @@ from app.settings import Settings
 appdata_path = os.path.join(Path.home(), '.' + __package__)
 
 settings = Settings(
-    _env_file="../.env",
+    _env_file="../dev.env",
     _env_file_encoding="utf-8",
 )
 

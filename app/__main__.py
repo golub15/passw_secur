@@ -10,10 +10,13 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from typing import *
 
 from aiogram.types.update import Update
+
 from aiogram_dialog import setup_dialogs
+from aiogram_dialog.api.exceptions import UnknownIntent
+
 from app.bot.helper import CustomMM
 from app.db import run_orm, close_orm
-from app.bot import main_router, bot_error_handler, setup_bot_commands
+from app.bot import main_router, setup_bot_commands
 from app.sevices.manager import PasswordManager
 from app import settings
 
@@ -58,12 +61,13 @@ async def main():
             key_builder=DefaultKeyBuilder(with_destiny=True)
         )
     else:
+
         storage = MemoryStorage()
     # storage = Redis()  # хранилище сессий пользователя
     dp = Dispatcher(storage=storage)  # обработчик событий от telegram
     dp.startup.register(on_startup)  # запуск бота
     dp.shutdown.register(on_shutdown)  # оствнов бота
-    dp.errors.register(bot_error_handler)
+    # dp.errors.register(bot_error_handler)
 
     dp.include_router(main_router)  # router(промежуточный объект) для обработки сообщений и диалогов
     setup_dialogs(dp, message_manager=CustomMM())  # регистрация диалогов aiogram-dialog
@@ -83,7 +87,12 @@ async def main():
         password_manager = await PasswordManager.by_telegram_id(telegram_id=data["event_from_user"].id)
         data["password_manager"] = password_manager
         async with get_lock(data["event_from_user"].id):
-            return await handler(event, data)
+            try:
+                return await handler(event, data)
+            except UnknownIntent:
+                pass
+            except Exception as e:
+                logging.error(f"{e}")
 
     if settings.USE_WEBHOOK:
         pass

@@ -1,23 +1,21 @@
-from datetime import datetime, timedelta, timezone
-from operator import itemgetter
-from typing import Any
+from datetime import datetime
 
-from aiogram.fsm.state import StatesGroup, State
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery
 from aiogram_dialog import (
-    Dialog, LaunchMode, DialogManager, StartMode, )
-from aiogram_dialog.widgets.kbd import SwitchTo, Button, ScrollingGroup, Select, Group, Start
+    Dialog, DialogManager, )
+from aiogram_dialog.widgets.kbd import SwitchTo, Start
 from aiogram_dialog.widgets.text import Const, Format
 
-from app.bot.dialogs.common import account_checked, create_account
+from app.bot.states import SettingsSG, ChangeMPSG
 from app.bot.windows.input_forms import InputForm, ConfirmForm
 from app.bot.windows.menu_point import MenuPoint, CLOSE_DIALOG
-from app.bot.states import MainSG, SettingsSG, ChangeMPSG
-from app.sevices.manager import PasswordManager
 from app.sevices.exceptions import *
+from app.sevices.manager import PasswordManager
 
 
-async def getter(password_manager: PasswordManager, **kwargs):
+async def getter(password_manager: PasswordManager, dialog_manager: DialogManager, **kwargs):
+    delta_hour = password_manager.settings.tz
+    dialog_manager.dialog_data["tz"] = f'{"+" if delta_hour >= 0 else "-"}{abs(delta_hour)}'
     return {}
 
 
@@ -46,9 +44,10 @@ async def change_tz(input_data: str, dialog_manager: DialogManager, password_man
     try:
         user_time_hour = datetime.strptime(input_data, '%H:%M').hour
         delta_hour = user_time_hour - datetime.utcnow().hour
-        if delta_hour > 12:
-            delta_hour = 24 - delta_hour
+        if abs(delta_hour) > 12:
+            delta_hour = 24 + delta_hour
 
+        password_manager.settings.tz = delta_hour
         await password_manager.settings.save()
         return f'✅ Ваш часовой пояс UTC{"+" if delta_hour >= 0 else "-"}{abs(delta_hour)}'
     except ValueError:
@@ -65,11 +64,15 @@ settings_dialog = Dialog(
         getter=getter
     ),
     InputForm(
+
         Const("Ввведите своё время"),
         Const("<b>Например 20:55</b>"),
+        Const(" "),
+        Format("Текущая зона UTC {dialog_data[tz]}"),
         back_state=SettingsSG.MAIN_STATE,
         state=SettingsSG.TZ_STATE,
         input_done=change_tz,
+
         form_id="TZ"
     )
 )
@@ -96,7 +99,7 @@ change_mp_dialog = Dialog(
         use_fid=True
     ),
     ConfirmForm(
-        Const("⚠ Я понимаю, что мастер пароль..."),
+        Const("⚠ Я понимаю, что в случае потери мастер пароля, я потеряю доступ к записям"),
         state=ChangeMPSG.CONFIRM_MP_STATE,
         back_state=CLOSE_DIALOG,
         input_done=change_mp

@@ -25,7 +25,7 @@ async def data_getter(dialog_manager: DialogManager, **kwargs):
     password_manager: PasswordManager = dialog_manager.middleware_data["password_manager"]
     account_info = await password_manager.get_account_info(dialog_manager.dialog_data["uid"])
 
-    account_info["url_btn_text"] = "➕ Добавить ссылку" if account_info["url"] == "" else "✏ Изменить ссылку"
+    account_info["url_btn_text"] = "➕ Добавить ссылку" if account_info["url"] == "" else "✏🌎 Изменить ссылку"
     account_info["login_btn_text"] = "➕ Добавить логин" if account_info["login"] == "" else "✏ Изменить логин"
 
     return account_info
@@ -54,7 +54,7 @@ async def edit_item_save(input_data: str, form_id, dialog_manager: DialogManager
         assert 1 < len(input_data) < 20, "Длина имени должна быть от 1 до 20 символов"
         await password_manager.update_account(uid, description=input_data)
     elif form_id == "edit_url":
-        assert input_data == "" or 1 < len(input_data) < 40, "Длина ссылки должна быть от 1 до 20 символов"
+        assert input_data == "" or 1 < len(input_data) < 100, "Длина ссылки должна быть от 1 до 100 символов"
         await password_manager.update_account(uid, url=input_data)
     elif form_id == "edit_password":
         assert 1 < len(input_data) < 40, "Длина пароля должна быть от 1 до 20 символов"
@@ -113,17 +113,17 @@ account_dialog = Dialog(
         Format("📂 {group_description}", when=group_description_condition),
         Format("⏰ {modified_time_str}"),
         Format("🙎 От ID={from_user_id}", when="from_user_id"),
-        Format("{url}", when=url_condition),
+        Format("🌎 {url}", when=url_condition),
         Const(" "),
         Format("Логин: <code>{login}</code>", when=login_condition),
         Button(Const("🔑 Показать пароль"), id="show_password", on_click=show_password_help),
         Group(
             SwitchTo(Format("{login_btn_text}"), id="edit_login", state=AccountSG.EDIT_LOGIN_STATE),
             SwitchTo(Format("{url_btn_text}"), id="edit_url", state=AccountSG.EDIT_URL_STATE),
-            SwitchTo(Const("✏ Изменить имя"), id="edit_description", state=AccountSG.EDIT_DESCRIPTION_STATE),
-            SwitchTo(Const("✏ Изменить папку"), id="edit_group", state=AccountSG.EDIT_GROUP_STATE),
-            Button(Const("🙎 ‍Поделиться"), id="share", on_click=account_share),
-            SwitchTo(Const("✏ Изменить пароль"), id="edit_password", state=AccountSG.EDIT_PASSWORD_STATE),
+            SwitchTo(Const("✏ Переименовать"), id="edit_description", state=AccountSG.EDIT_DESCRIPTION_STATE),
+            SwitchTo(Const("↘📁 Переместить"), id="edit_group", state=AccountSG.EDIT_GROUP_STATE),
+            Button(Const("🙍 ‍Поделиться"), id="share", on_click=account_share),
+            SwitchTo(Const("✏🔑Изменить пароль"), id="edit_password", state=AccountSG.EDIT_PASSWORD_STATE),
             width=2,
             when=is_shared
         ),
@@ -141,6 +141,7 @@ account_dialog = Dialog(
         state=AccountSG.EDIT_LOGIN_STATE,
         input_done=edit_item_save,
         form_id="edit_login",
+        confirm_btn=False,
         do_empty=True
     ),
     InputForm(
@@ -157,7 +158,8 @@ account_dialog = Dialog(
         back_state=AccountSG.MAIN_STATE,
         state=AccountSG.EDIT_DESCRIPTION_STATE,
         input_done=edit_item_save,
-        form_id="edit_description"
+        form_id="edit_description",
+        confirm_btn=False
     ),
     InputForm(
         Const("Введите новую ссылку"),
@@ -165,7 +167,9 @@ account_dialog = Dialog(
         state=AccountSG.EDIT_URL_STATE,
         input_done=edit_item_save,
         form_id="edit_url",
+        confirm_btn=False,
         do_empty=True
+
     ),
     ConfirmForm(
         Const("⚠ Запись будет безвозвратно потеряна"),

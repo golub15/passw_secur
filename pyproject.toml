@@ -1,0 +1,22 @@
+[tool.poetry]
+name = "passwbot"
+version = "0.1.0"
+description = ""
+authors = ["Radmir <Hismatullin>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.9"
+aiogram = { version = "^3.0.0b7", allow-prereleases = true }
+aiogram-dialog = { version = "^2.0.0b18", allow-prereleases = true }
+coloredlogs = "^15.0.1"
+redis = "^4.5.3"
+pydentic = "^0.0.1.dev3"
+tortoise-orm = "^0.19.3"
+aerich = "^0.7.1"
+pydantic = { extras = ["dotenv"], version = "^1.10.4" }
+
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
