@@ -2,13 +2,8 @@
 
 FROM python:3.9-slim-buster
 
-RUN mkdir /app
-COPY /app /app
-
-COPY pyproject.toml /app
-COPY poetry.lock /app
-
 WORKDIR /app
+COPY . .
 
 RUN pip3 install poetry
 RUN poetry config virtualenvs.create false
