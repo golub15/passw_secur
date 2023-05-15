@@ -98,7 +98,8 @@ account_share_dialog = Dialog(
         form_id="mp",
         input_done=share_add_user,
         use_fid=True,
-        confirm_btn=False
+        confirm_btn=False,
+        secret_field=True
 
     ),
     on_start=on_dialog_start,

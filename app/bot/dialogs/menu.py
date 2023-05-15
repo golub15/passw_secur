@@ -82,8 +82,8 @@ main_dialog = Dialog(
             "⚠ <b>Мастер пароль</b> обеспечивает первоклассную защиту записей с помощью <b>шифрования по стандартам AES и RSA</b>."
             " Подробнее о защите данных вы можете ознакомиться в разделе помощь."),
         Const(" "),
-        Const("✅ <b>Задайте мастер пароль прямо сейчас.</b>"),
-        SwitchTo(Const("✅ Задать мастер пароль"), id="set_master", state=MainSG.MASTER_PASSWORD_STATE),
+        Const("✅ <b>Задайте мастер пароль далее сейчас.</b>"),
+        SwitchTo(Const("Далее ➡ "), id="set_master", state=MainSG.MASTER_PASSWORD_STATE),
         state=MainSG.HELLO_STATE,
         getter=getter
     ),
@@ -166,7 +166,7 @@ main_dialog = Dialog(
         getter=default_group_getter
     ),
     MenuPoint(
-        Const("✨ Записи от пользователей"),
+        Const("✨ Записи от   пользователей"),
         ScrollingGroup(
             Select(
                 Format("🔑 {item[0]}"),

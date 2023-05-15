@@ -5,7 +5,7 @@ from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.enums import ParseMode
 from aiogram.filters import CommandStart, Command
 from aiogram.handlers import ErrorHandler
-from aiogram.types import Message, ErrorEvent, BotCommand, BotCommandScopeDefault
+from aiogram.types import Message, ErrorEvent, BotCommand, BotCommandScopeDefault, Update
 from aiogram_dialog import DialogManager, StartMode
 from aiogram_dialog.api.exceptions import UnknownIntent
 
@@ -26,21 +26,6 @@ logger = logging.getLogger(__name__)
 from aiogram import BaseMiddleware
 from aiogram.types import Message
 from typing import *
-
-
-class CounterMiddleware(BaseMiddleware):
-    def __init__(self) -> None:
-        self.counter = 0
-
-    async def __call__(
-            self,
-            handler: Callable[[Message, Dict[str, Any]], Awaitable[Any]],
-            event: Message,
-            data: Dict[str, Any]
-    ) -> Any:
-        self.counter += 1
-        data['counter'] = self.counter
-        return await handler(event, data)
 
 
 async def show_gui(dialog_manager: DialogManager, password_manager: PasswordManager, state=MainSG.MAIN_STATE):
@@ -65,6 +50,15 @@ users_commands = {
 }
 
 
+async def api_middleware(handler, event: Update, data: Dict[str, Any]) -> Any:
+    """
+    We use middleware for factoring and inserting a password manager; it simplifies handling user events in dialogs.
+    """
+    password_manager = await PasswordManager.by_telegram_id(telegram_id=data["event_from_user"].id)
+    data["password_manager"] = password_manager
+    return await handler(event, data)
+
+
 async def setup_bot_commands(bot: Bot):
     await bot.set_my_commands(
         [
@@ -73,6 +67,11 @@ async def setup_bot_commands(bot: Bot):
         ],
         scope=BotCommandScopeDefault(),
     )
+
+
+@main_router.startup()
+async def on_startup(bot: Bot):
+    await setup_bot_commands(bot)
 
 
 @main_router.message(CommandStart())
@@ -98,9 +97,8 @@ async def start(message: Message, dialog_manager: DialogManager, password_manage
     await dialog_manager.start(AccountSG.MAIN_STATE, data={"uid": await password_manager.create_account()})
 
 
-# main_router.message.middleware(CounterMiddleware())
+# подключение диалогов
 
-# # подключение диалогов
 main_router.include_router(main_dialog)
 main_router.include_router(account_dialog)
 main_router.include_router(group_dialog)
@@ -108,4 +106,4 @@ main_router.include_router(settings_dialog)
 main_router.include_router(change_mp_dialog)
 main_router.include_router(help_dialog)
 main_router.include_router(account_share_dialog)
-# main_router.include_router(mp_input_dialog)
+# main_router.include_router(mp_input_dialog) # it doesn't seem to be used

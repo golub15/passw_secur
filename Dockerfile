@@ -1,12 +1,20 @@
 # syntax=docker/dockerfile:1
 
-FROM python:3.8-slim-buster
+FROM python:3.10-slim-buster
+
+RUN mkdir /app
+COPY /app /app
+
+COPY pyproject.toml /app
+COPY poetry.lock /app
 
 WORKDIR /app
 
-COPY requirements.txt requirements.txt
-RUN pip3 install -r requirements.txt
+ENV PYTHONPATH=${PYTHONPATH}:${PWD}
 
-COPY . .
+RUN pip3 install poetry
+RUN poetry config virtualenvs.create false
+RUN poetry install --no-dev
+
 
 CMD ["python3", "-m" , "app"]

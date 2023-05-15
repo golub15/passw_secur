@@ -28,6 +28,8 @@ async def data_getter(dialog_manager: DialogManager, **kwargs):
     account_info["url_btn_text"] = "➕ Добавить ссылку" if account_info["url"] == "" else "✏🌎 Изменить ссылку"
     account_info["login_btn_text"] = "➕ Добавить логин" if account_info["login"] == "" else "✏ Изменить логин"
 
+    dialog_manager.dialog_data.update(account_info)
+
     return account_info
 
 
@@ -45,18 +47,18 @@ async def group_edit_getter(dialog_manager: DialogManager, **kwargs):
 async def edit_item_save(input_data: str, form_id, dialog_manager: DialogManager, password_manager: PasswordManager,
                          **kwargs):
     uid = dialog_manager.dialog_data["uid"]
-    if form_id == "edit_login":
+    if form_id == "login":
         assert input_data == "" or 0 < len(input_data) < 20, "Длина логина должна быть от 1 до 20 символов"
         assert input_data == "" or re.match(r'^\w+$',
-                                            input_data), "Логин должен состоять из латинских символов или цифры"
+                                            input_data), "Логин должен состоять из латинских символов или цифр"
         await password_manager.update_account(uid, login=input_data)
-    elif form_id == "edit_description":
+    elif form_id == "description":
         assert 1 < len(input_data) < 20, "Длина имени должна быть от 1 до 20 символов"
         await password_manager.update_account(uid, description=input_data)
-    elif form_id == "edit_url":
+    elif form_id == "url":
         assert input_data == "" or 1 < len(input_data) < 100, "Длина ссылки должна быть от 1 до 100 символов"
         await password_manager.update_account(uid, url=input_data)
-    elif form_id == "edit_password":
+    elif form_id == "password":
         assert 1 < len(input_data) < 40, "Длина пароля должна быть от 1 до 20 символов"
         await password_manager.update_account(uid, password=input_data)
 
@@ -140,8 +142,9 @@ account_dialog = Dialog(
         back_state=AccountSG.MAIN_STATE,
         state=AccountSG.EDIT_LOGIN_STATE,
         input_done=edit_item_save,
-        form_id="edit_login",
+        form_id="login",
         confirm_btn=False,
+        use_fid=True,
         do_empty=True
     ),
     InputForm(
@@ -151,14 +154,15 @@ account_dialog = Dialog(
         back_state=AccountSG.MAIN_STATE,
         state=AccountSG.EDIT_PASSWORD_STATE,
         input_done=edit_item_save,
-        form_id="edit_password"
+        form_id="password"
     ),
     InputForm(
         Const("Введите новое имя"),
         back_state=AccountSG.MAIN_STATE,
         state=AccountSG.EDIT_DESCRIPTION_STATE,
         input_done=edit_item_save,
-        form_id="edit_description",
+        form_id="description",
+        use_fid=True,
         confirm_btn=False
     ),
     InputForm(
@@ -166,8 +170,9 @@ account_dialog = Dialog(
         back_state=AccountSG.MAIN_STATE,
         state=AccountSG.EDIT_URL_STATE,
         input_done=edit_item_save,
-        form_id="edit_url",
+        form_id="url",
         confirm_btn=False,
+        use_fid=True,
         do_empty=True
 
     ),

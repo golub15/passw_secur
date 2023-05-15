@@ -54,7 +54,21 @@ class InputForm(MenuPoint):
                  form_id: str = "save_data",
                  use_fid=False,
                  do_empty=False,
-                 confirm_btn=True):
+                 confirm_btn=True,
+                 secret_field=False):
+        """
+
+        :param widgets:
+        :param state:
+        :param back_state:
+        :param next_state:
+        :param done_state:
+        :param input_done:
+        :param form_id:
+        :param use_fid:
+        :param do_empty: it is allowed to leave the  field is empty
+        :param confirm_btn: add the button for confirming
+        """
         self._input_done = input_done
         self._next_state = next_state
         self._done_state = done_state
@@ -68,10 +82,18 @@ class InputForm(MenuPoint):
         if confirm_btn:
             widgets += (Button(Const("💾 потвердить"), id=form_id, on_click=self._input_checker, when="input_data"),)
 
+        widgets += (Const(" "),)
+
+        if not secret_field:
+            widgets += (Format("➡ <code>{input_data}</code>", when="input_data"),)
+
+        else:
+            pass
+            # widgets += (Const("➡ <code>******</code>"),)
+
         super().__init__(
             *widgets,
             Const(" "),
-            Format("➡ <code>{input_data}</code>", when="input_data"),
             back_state=back_state,
             state=state,
             back_handler=self.on_back,
