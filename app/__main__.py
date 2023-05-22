@@ -2,19 +2,17 @@ import asyncio
 import logging
 
 import coloredlogs
-from redis import Redis
 from aiogram import Bot, Dispatcher
 from aiogram.enums import ParseMode
-from aiogram.fsm.storage.redis import RedisStorage, DefaultKeyBuilder
 from aiogram.fsm.storage.memory import MemoryStorage, SimpleEventIsolation
-
+from aiogram.fsm.storage.redis import DefaultKeyBuilder, RedisStorage
 from aiogram_dialog import setup_dialogs
-
-from app.bot.helper import CustomMM
-from app.db import run_orm, close_orm
-from app.bot import main_router, setup_bot_commands, api_middleware
+from redis import Redis
 
 from app import settings
+from app.bot import api_middleware, main_router, setup_bot_commands
+from app.bot.helper import CustomMM
+from app.db import close_orm, run_orm
 
 logger = logging.getLogger(__package__)
 
@@ -56,13 +54,17 @@ async def main():
 
     if settings.USE_REDIS:
         storage = RedisStorage(
-            redis=Redis(host=settings.REDIS_HOST, port=settings.REDIS_PORT, db=0, password=settings.REDIS_PASSWORD),
-            key_builder=DefaultKeyBuilder(with_destiny=True)
+            redis=Redis(
+                host=settings.REDIS_HOST, port=settings.REDIS_PORT, db=0, password=settings.REDIS_PASSWORD
+            ),
+            key_builder=DefaultKeyBuilder(with_destiny=True),
         )
     else:
         storage = MemoryStorage()
 
-    dp = Dispatcher(storage=storage, events_isolation=SimpleEventIsolation())  # обработчик событий от telegram
+    dp = Dispatcher(
+        storage=storage, events_isolation=SimpleEventIsolation()
+    )  # обработчик событий от telegram
 
     dp.startup.register(on_startup)  # запуск бота
     dp.shutdown.register(on_shutdown)  # останов бота

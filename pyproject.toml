@@ -1,7 +1,7 @@
 [tool.poetry]
 name = "passwbot"
 version = "0.1.0"
-description = ""
+description = "The password manager with a master password as a telegram bot"
 authors = ["Radmir <Hismatullin>"]
 readme = "README.md"
 

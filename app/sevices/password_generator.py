@@ -26,13 +26,13 @@ def password_strength(password) -> int:
     score = 0
     if len(password) < 8:
         return score
-    if re.search(r'[a-z]', password):
+    if re.search(r"[a-z]", password):
         score += 1
-    if re.search(r'[A-Z]', password):
+    if re.search(r"[A-Z]", password):
         score += 1
-    if re.search(r'\d', password):
+    if re.search(r"\d", password):
         score += 1
-    if re.search(r'\W', password):
+    if re.search(r"\W", password):
         score += 1
     if len(password) >= 12:
         score += 1

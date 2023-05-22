@@ -1,34 +1,47 @@
+import asyncio
 import logging
 
-from aiogram import Router, Bot
+from aiogram import Bot, Router
 from aiogram.dispatcher.event.bases import UNHANDLED
 from aiogram.enums import ParseMode
-from aiogram.filters import CommandStart, Command
+from aiogram.filters import Command, CommandStart
 from aiogram.handlers import ErrorHandler
-from aiogram.types import Message, ErrorEvent, BotCommand, BotCommandScopeDefault, Update
+from aiogram.types import (
+    BotCommand,
+    BotCommandScopeDefault,
+    ErrorEvent,
+    Message,
+    Update,
+)
 from aiogram_dialog import DialogManager, StartMode
 from aiogram_dialog.api.exceptions import UnknownIntent
 
 from app.bot.dialogs.account import account_dialog
 from app.bot.dialogs.account_share import account_share_dialog
+
 # from app.bot.dialogs.common import mp_input_dialog
 from app.bot.dialogs.group import group_dialog
 from app.bot.dialogs.help import help_dialog
 from app.bot.dialogs.menu import main_dialog
-from app.bot.dialogs.settings import settings_dialog, change_mp_dialog
-from app.bot.states import MainSG, AccountSG, HelpSG
-from app.sevices.manager import PasswordManager
+from app.bot.dialogs.settings import change_mp_dialog, settings_dialog
+from app.bot.states import AccountSG, HelpSG, MainSG
+from app.sevices.manager import PasswordManager, MasterPasswordsCached
 
 main_router = Router()
 
 logger = logging.getLogger(__name__)
 
-from aiogram import BaseMiddleware
-from aiogram.types import Message
 from typing import *
 
+from aiogram import BaseMiddleware
+from aiogram.types import Message
 
-async def show_gui(dialog_manager: DialogManager, password_manager: PasswordManager, state=MainSG.MAIN_STATE):
+
+async def show_gui(
+    dialog_manager: DialogManager,
+    password_manager: PasswordManager,
+    state=MainSG.MAIN_STATE,
+):
     if await password_manager.welcome():
         await dialog_manager.start(state, mode=StartMode.RESET_STACK)
     else:
@@ -37,7 +50,9 @@ async def show_gui(dialog_manager: DialogManager, password_manager: PasswordMana
 
 # обработчик ошибок
 @main_router.errors()
-async def bot_error_handler(event: ErrorEvent, dialog_manager: DialogManager, password_manager: PasswordManager):
+async def bot_error_handler(
+    event: ErrorEvent, dialog_manager: DialogManager, password_manager: PasswordManager
+):
     if isinstance(event.exception, UnknownIntent):
         await event.update.callback_query.message.edit_text("Сообщение устарело")
     await show_gui(dialog_manager, password_manager)
@@ -49,12 +64,14 @@ users_commands = {
     "help": "Помощь",
 }
 
+mp_cached = MasterPasswordsCached()  # Temporary storage for user MP, it is necessary for security
+
 
 async def api_middleware(handler, event: Update, data: Dict[str, Any]) -> Any:
     """
     We use middleware for factoring and inserting a password manager; it simplifies handling user events in dialogs.
     """
-    password_manager = await PasswordManager.by_telegram_id(telegram_id=data["event_from_user"].id)
+    password_manager = await PasswordManager.by_telegram_id(data["event_from_user"].id, mp_cached)
     data["password_manager"] = password_manager
     return await handler(event, data)
 
@@ -71,6 +88,7 @@ async def setup_bot_commands(bot: Bot):
 
 @main_router.startup()
 async def on_startup(bot: Bot):
+    asyncio.create_task(mp_cached.garbage_collector())
     await setup_bot_commands(bot)
 
 

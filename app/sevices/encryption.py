@@ -10,7 +10,7 @@ from app.sevices.exceptions import *
 
 def generate_sha256(password: str) -> bytes:
     digest = hashes.Hash(hashes.SHA256())
-    digest.update(password.encode('utf-8'))
+    digest.update(password.encode("utf-8"))
     return base64.urlsafe_b64encode(digest.finalize())
 
 
@@ -25,7 +25,7 @@ def generate_pairs_PEM_RSA() -> typing.Tuple[bytes, bytes]:
     private_key_pem = private_key.private_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption()
+        encryption_algorithm=serialization.NoEncryption(),
     )
 
     # Сериализуем публичный ключ в формат PEM
@@ -53,11 +53,7 @@ def encrypt_password(password, public_key_pem):
     public_key = serialization.load_pem_public_key(public_key_pem)
     encrypted_password = public_key.encrypt(
         password.encode(),
-        padding.OAEP(
-            mgf=padding.MGF1(algorithm=hashes.SHA256()),
-            algorithm=hashes.SHA256(),
-            label=None
-        )
+        padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA256()), algorithm=hashes.SHA256(), label=None),
     )
     return base64.b64encode(encrypted_password)
 
@@ -68,10 +64,6 @@ def decrypt_password(encrypted_password, private_key_pem):
     encrypted_password = base64.b64decode(encrypted_password)
     decrypted_password = private_key.decrypt(
         encrypted_password,
-        padding.OAEP(
-            mgf=padding.MGF1(algorithm=hashes.SHA256()),
-            algorithm=hashes.SHA256(),
-            label=None
-        )
+        padding.OAEP(mgf=padding.MGF1(algorithm=hashes.SHA256()), algorithm=hashes.SHA256(), label=None),
     )
     return decrypted_password.decode()

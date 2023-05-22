@@ -1,4 +1,6 @@
+import asyncio
 import datetime
+import time
 
 from tortoise.functions import Count
 from tortoise.transactions import in_transaction, atomic
@@ -9,7 +11,31 @@ from app.db.models import *
 from app.sevices.exceptions import *
 
 
-# изначально будет 2 группы - main и shared
+class MasterPasswordsCached:
+    def __init__(self):
+        self.MP_cached_data = {}
+
+    async def garbage_collector(self):
+        """
+        This func monitor the cached dictionary with MPs, if a created time over than 7 min, the user key with MP will delete
+        :return:
+        """
+        while True:
+            await asyncio.sleep(60)
+            for tg_id, v in self.MP_cached_data.items():
+                if time.time() - v["time_created"] > 420:
+                    del self.MP_cached_data[tg_id]
+
+    async def add_MP(self, tg_id, master_password):
+        if tg_id not in self.MP_cached_data:
+            self.MP_cached_data[tg_id] = {"MP": master_password, "time_created": time.time()}
+
+    async def get_MP(self, tg_id) -> str:
+        try:
+            return self.MP_cached_data[tg_id]["MP"]
+        except KeyError:
+            raise MasterPasswordExpired
+
 
 class UserSettings:
     def __init__(self, user):
@@ -37,14 +63,21 @@ class UserSettings:
 
 
 class PasswordManager:
-    def __init__(self, user: User):
+    def __init__(self, user: User, mp_cached: MasterPasswordsCached):
         self.user: User = user
+        self.master_passwords: MasterPasswordsCached = mp_cached
         self.settings = UserSettings(user)
 
+    async def put_MP(self, master_password):
+        await self.master_passwords.add_MP(self.user.telegram_id, master_password)
+
+    async def get_MP(self) -> str:
+        return await self.master_passwords.get_MP(self.user.telegram_id)
+
     @staticmethod
-    async def by_telegram_id(telegram_id):
+    async def by_telegram_id(telegram_id, mp_cached: MasterPasswordsCached):
         user, _ = await User.get_or_create(telegram_id=telegram_id)
-        return PasswordManager(user)
+        return PasswordManager(user, mp_cached)
 
     async def get_shared_accounts(self):
         records = await self.user.shared_accounts.all().values_list("origin__description", "uid")
@@ -56,7 +89,7 @@ class PasswordManager:
             "groups_count": await self.user.account_groups.all().count(),
             "users_shared_accounts_count": await self.user.shared_accounts.all().count(),
             "my_shared_accounts_count": await AccountShared.filter(origin__user=self.user).count(),
-            "user_id": self.user.id
+            "user_id": self.user.id,
         }
 
     async def get_shared_users(self, password_uid):
@@ -110,19 +143,15 @@ class PasswordManager:
         group = await self.user.account_groups.all().get(uid=uid)
         accounts = await self.user.accounts.filter(group=group).values_list("description", "uid")
 
-        return {
-            "description": group.description,
-            "is_pin": group.is_pin,
-            "items": accounts
-        }
+        return {"description": group.description, "is_pin": group.is_pin, "items": accounts}
 
     async def get_all_groups(self):
-        return await (self.user.account_groups
-                      .all()
-                      .annotate(accounts_count=Count("accounts"))
-                      .order_by("-is_pin", "description", "uid")
-                      .values_list("description", "uid", "accounts_count")
-                      )
+        return await (
+            self.user.account_groups.all()
+            .annotate(accounts_count=Count("accounts"))
+            .order_by("-is_pin", "description", "uid")
+            .values_list("description", "uid", "accounts_count")
+        )
 
     async def update_group(self, uid, **kwargs):
         group = await AccountGroup.get(user=self.user, uid=uid)
@@ -140,57 +169,59 @@ class PasswordManager:
         await self.user.accounts.filter(uid=uid).delete()
 
     async def get_accounts_in_group(self, group_uid):
-        records = await self.user.accounts.filter(user=self.user, group_id=group_uid).values_list("description", "uid")
+        records = await self.user.accounts.filter(user=self.user, group_id=group_uid).values_list(
+            "description", "uid"
+        )
         return records
 
     async def get_account_info(self, uid: str) -> dict:
         try:
-            result = (await self.user.shared_accounts
-                      .all()
-                      .get(uid=uid)
-                      .values(description="origin__description",
-                              login="origin__login",
-                              url="origin__url",
-                              modified="origin__modified",
-                              from_user_id="origin__user__id"
-                              )
-                      )
+            result = (
+                await self.user.shared_accounts.all()
+                .get(uid=uid)
+                .values(
+                    description="origin__description",
+                    login="origin__login",
+                    url="origin__url",
+                    modified="origin__modified",
+                    from_user_id="origin__user__id",
+                )
+            )
             result["group_description"] = None
             result["is_shared"] = True
 
         except DoesNotExist:
-            result = (await self.user.accounts
-                      .all()
-                      .get(uid=uid)
-                      .values("description",
-                              "login",
-                              "url",
-                              "modified",
-                              group_uid="group__uid",
-                              group_description="group__description"
-
-                              )
-                      )
+            result = (
+                await self.user.accounts.all()
+                .get(uid=uid)
+                .values(
+                    "description",
+                    "login",
+                    "url",
+                    "modified",
+                    group_uid="group__uid",
+                    group_description="group__description",
+                )
+            )
         if "group_uid" in result:
             result["group_uid"] = str(result["group_uid"])
 
-        result["modified_time_str"] = (result["modified"]
-                                       + datetime
-                                       .timedelta(hours=self.settings.tz)).strftime("%d.%m.%y %H:%M:%S")
+        result["modified_time_str"] = (
+            result["modified"] + datetime.timedelta(hours=self.settings.tz)
+        ).strftime("%d.%m.%y %H:%M:%S")
 
         return result
 
-    async def get_account_password(self, uid: str, master_password: str) -> str:
+    async def get_account_password(self, uid: str, master_password: str = None) -> str:
         try:
-            account = (await self.user.shared_accounts
-                       .all()
-                       .get(uid=uid))
+            account = await self.user.shared_accounts.all().get(uid=uid)
         except DoesNotExist:
-            account = (await self.user.accounts
-                       .all()
-                       .get(uid=uid))
+            account = await self.user.accounts.all().get(uid=uid)
         encrypted_password = account.encrypted_password
+        if master_password is None:
+            master_password = await self.get_MP()
         private_key = decrypt_private_key(self.user.private_master_key, master_password)
+        await self.put_MP(master_password)
         return decrypt_password(encrypted_password, private_key)
 
     async def update_account(self, uid, **kwargs):
@@ -225,10 +256,9 @@ class PasswordManager:
             raise ValueError("public_key is None")
         encrypted_password = encrypt_password(password, self.user.public_key)
 
-        account = AccountRecord(description=description,
-                                encrypted_password=encrypted_password,
-                                user=self.user,
-                                group_id=group_uid)
+        account = AccountRecord(
+            description=description, encrypted_password=encrypted_password, user=self.user, group_id=group_uid
+        )
         await account.save()
         return str(account.uid)
 

@@ -1,23 +1,28 @@
+import re
 from operator import itemgetter
 from typing import Dict
+
 from aiogram.types import CallbackQuery, Message
-from aiogram_dialog import (
-    Dialog, DialogManager, )
+from aiogram_dialog import Dialog, DialogManager
 from aiogram_dialog.widgets.common import Whenable
 from aiogram_dialog.widgets.input import MessageInput
-from aiogram_dialog.widgets.text import Const, Format
 from aiogram_dialog.widgets.kbd import (
-    Button, SwitchTo, Group, Radio, ScrollingGroup, ManagedRadioAdapter, Select, Start
+    Button,
+    Group,
+    ManagedRadioAdapter,
+    Radio,
+    ScrollingGroup,
+    Select,
+    Start,
+    SwitchTo,
 )
+from aiogram_dialog.widgets.text import Const, Format
 
-from app.bot.dialogs.common import show_msg, on_dialog_start
+from app.bot.dialogs.common import on_dialog_start, show_msg
 from app.bot.states import AccountSG, AccountShareSG
-from app.bot.windows.input_forms import InputForm, ConfirmForm
-from app.bot.windows.menu_point import MenuPoint, CLOSE_DIALOG
-from app.sevices.exceptions import InvalidMasterPassword
-
-import re
-
+from app.bot.windows.input_forms import ConfirmForm, InputForm
+from app.bot.windows.menu_point import CLOSE_DIALOG, MenuPoint
+from app.sevices.exceptions import InvalidMasterPassword, MasterPasswordExpired
 from app.sevices.manager import PasswordManager
 
 
@@ -44,13 +49,16 @@ async def group_edit_getter(dialog_manager: DialogManager, **kwargs):
     return {"items": await password_manager.get_all_groups()}
 
 
-async def edit_item_save(input_data: str, form_id, dialog_manager: DialogManager, password_manager: PasswordManager,
-                         **kwargs):
+async def edit_item_save(
+    input_data: str,
+    form_id,
+    dialog_manager: DialogManager,
+    password_manager: PasswordManager,
+    **kwargs,
+):
     uid = dialog_manager.dialog_data["uid"]
     if form_id == "login":
         assert input_data == "" or 0 < len(input_data) < 20, "Длина логина должна быть от 1 до 20 символов"
-        assert input_data == "" or re.match(r'^\w+$',
-                                            input_data), "Логин должен состоять из латинских символов или цифр"
         await password_manager.update_account(uid, login=input_data)
     elif form_id == "description":
         assert 1 < len(input_data) < 20, "Длина имени должна быть от 1 до 20 символов"
@@ -63,14 +71,26 @@ async def edit_item_save(input_data: str, form_id, dialog_manager: DialogManager
         await password_manager.update_account(uid, password=input_data)
 
 
-async def group_checked(callback: CallbackQuery, widget: ManagedRadioAdapter, dialog_manager: DialogManager,
-                        item_id: str):
+async def group_checked(
+    callback: CallbackQuery,
+    widget: ManagedRadioAdapter,
+    dialog_manager: DialogManager,
+    item_id: str,
+):
     password_manager: PasswordManager = dialog_manager.middleware_data["password_manager"]
     await password_manager.update_account(dialog_manager.dialog_data["uid"], group_id=item_id)
 
 
-async def show_password_help(callback: CallbackQuery, button: Button, dialog_manager: DialogManager):
-    await callback.answer("Просто введите свой мастер пароль", show_alert=True)
+async def show_password(callback: CallbackQuery, button: Button, dialog_manager: DialogManager):
+    password_manager: PasswordManager = dialog_manager.middleware_data["password_manager"]
+    try:
+        password = await password_manager.get_account_password(dialog_manager.dialog_data["uid"])
+        await show_msg(f"<code>{password}</code>", time_out=30)
+    except MasterPasswordExpired:
+        await callback.answer(
+            "✨ Просто введите свой мастер пароль как сообщение и нажмите еще раз. Пароль будет запомнен на 7 минут!!",
+            show_alert=True,
+        )
 
 
 def group_description_condition(data: Dict, widget: Whenable, manager: DialogManager):
@@ -89,18 +109,22 @@ def is_shared(data: Dict, widget: Whenable, manager: DialogManager):
     return "is_shared" not in data
 
 
-async def show_password(event: Message, source: MessageInput, dialog_manager: DialogManager):
+async def MP_input(event: Message, source: MessageInput, dialog_manager: DialogManager):
     password_manager: PasswordManager = dialog_manager.middleware_data["password_manager"]
     # todo: add validation
     try:
-        password = await password_manager.get_account_password(dialog_manager.dialog_data["uid"], event.text)
-        await show_msg(f"<code>{password}</code>", event, time_out=4)
+        await password_manager.get_account_password(dialog_manager.dialog_data["uid"], event.text)
+        await show_msg(f"✅ Пароль запомнен", time_out=3)
     except InvalidMasterPassword:
-        await show_msg(f"❌ Неверный мастер пароль", event, time_out=2)
+        await show_msg(f"❌ Неверный мастер пароль", time_out=3)
 
 
-async def delete_account(callback: CallbackQuery, dialog_manager: DialogManager, password_manager: PasswordManager,
-                         **kwargs):
+async def delete_account(
+    callback: CallbackQuery,
+    dialog_manager: DialogManager,
+    password_manager: PasswordManager,
+    **kwargs,
+):
     await password_manager.delete_account(dialog_manager.dialog_data["uid"])
     await dialog_manager.done()
 
@@ -118,23 +142,44 @@ account_dialog = Dialog(
         Format("🌎 {url}", when=url_condition),
         Const(" "),
         Format("Логин: <code>{login}</code>", when=login_condition),
-        Button(Const("🔑 Показать пароль"), id="show_password", on_click=show_password_help),
+        Button(Const("🔑 Показать пароль"), id="show_password", on_click=show_password),
         Group(
-            SwitchTo(Format("{login_btn_text}"), id="edit_login", state=AccountSG.EDIT_LOGIN_STATE),
+            SwitchTo(
+                Format("{login_btn_text}"),
+                id="edit_login",
+                state=AccountSG.EDIT_LOGIN_STATE,
+            ),
             SwitchTo(Format("{url_btn_text}"), id="edit_url", state=AccountSG.EDIT_URL_STATE),
-            SwitchTo(Const("✏ Переименовать"), id="edit_description", state=AccountSG.EDIT_DESCRIPTION_STATE),
-            SwitchTo(Const("↘📁 Переместить"), id="edit_group", state=AccountSG.EDIT_GROUP_STATE),
+            SwitchTo(
+                Const("✏ Переименовать"),
+                id="edit_description",
+                state=AccountSG.EDIT_DESCRIPTION_STATE,
+            ),
+            SwitchTo(
+                Const("↘📁 Переместить"),
+                id="edit_group",
+                state=AccountSG.EDIT_GROUP_STATE,
+            ),
             Button(Const("🙍 ‍Поделиться"), id="share", on_click=account_share),
-            SwitchTo(Const("✏🔑Изменить пароль"), id="edit_password", state=AccountSG.EDIT_PASSWORD_STATE),
+            SwitchTo(
+                Const("✏🔑Изменить пароль"),
+                id="edit_password",
+                state=AccountSG.EDIT_PASSWORD_STATE,
+            ),
             width=2,
-            when=is_shared
+            when=is_shared,
         ),
-        SwitchTo(Const("🚫 Удалить запись"), id="delete", state=AccountSG.DELETE_CONFIRM_STATE, when=is_shared),
+        SwitchTo(
+            Const("🚫 Удалить запись"),
+            id="delete",
+            state=AccountSG.DELETE_CONFIRM_STATE,
+            when=is_shared,
+        ),
         is_input=True,
-        input_handler=show_password,
+        input_handler=MP_input,
         back_state=CLOSE_DIALOG,
         state=AccountSG.MAIN_STATE,
-        getter=data_getter
+        getter=data_getter,
     ),
     InputForm(
         Const("Введите новый логин"),
@@ -145,7 +190,7 @@ account_dialog = Dialog(
         form_id="login",
         confirm_btn=False,
         use_fid=True,
-        do_empty=True
+        do_empty=True,
     ),
     InputForm(
         Const("Введите новый пароль"),
@@ -154,7 +199,7 @@ account_dialog = Dialog(
         back_state=AccountSG.MAIN_STATE,
         state=AccountSG.EDIT_PASSWORD_STATE,
         input_done=edit_item_save,
-        form_id="password"
+        form_id="password",
     ),
     InputForm(
         Const("Введите новое имя"),
@@ -163,7 +208,7 @@ account_dialog = Dialog(
         input_done=edit_item_save,
         form_id="description",
         use_fid=True,
-        confirm_btn=False
+        confirm_btn=False,
     ),
     InputForm(
         Const("Введите новую ссылку"),
@@ -173,14 +218,13 @@ account_dialog = Dialog(
         form_id="url",
         confirm_btn=False,
         use_fid=True,
-        do_empty=True
-
+        do_empty=True,
     ),
     ConfirmForm(
         Const("⚠ Запись будет безвозвратно потеряна"),
         state=AccountSG.DELETE_CONFIRM_STATE,
         back_state=AccountSG.MAIN_STATE,
-        input_done=delete_account
+        input_done=delete_account,
     ),
     MenuPoint(
         Const("Выберите папку"),
@@ -191,16 +235,16 @@ account_dialog = Dialog(
                 id="group_radio",
                 items="items",
                 item_id_getter=lambda x: x[1],
-                on_state_changed=group_checked
+                on_state_changed=group_checked,
             ),
             width=1,
             height=5,
             id="scroll_group_radio",
-            hide_on_single_page=True
+            hide_on_single_page=True,
         ),
         state=AccountSG.EDIT_GROUP_STATE,
         back_state=AccountSG.MAIN_STATE,
-        getter=group_edit_getter
+        getter=group_edit_getter,
     ),
-    on_start=on_dialog_start
+    on_start=on_dialog_start,
 )

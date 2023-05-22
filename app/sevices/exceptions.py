@@ -14,5 +14,9 @@ class InvalidMasterPassword(PasswordManagerError):
     pass
 
 
+class MasterPasswordExpired(PasswordManagerError):
+    pass
+
+
 class UserNotFound(PasswordManagerError):
     pass

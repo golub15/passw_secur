@@ -1,18 +1,20 @@
+from logging import getLogger
 from typing import Optional
+
 from aiogram import Bot
-from aiogram_dialog.manager.message_manager import MessageManager
 from aiogram.types import Message
 from aiogram_dialog.api.entities import NewMessage, ShowMode
-
-from logging import getLogger
+from aiogram_dialog.manager.message_manager import MessageManager
 
 logger = getLogger(__name__)
 
 
 class CustomMM(MessageManager):
     async def show_message(
-            self, bot: Bot, new_message: NewMessage,
-            old_message: Optional[Message],
+        self,
+        bot: Bot,
+        new_message: NewMessage,
+        old_message: Optional[Message],
     ):
         if not old_message or new_message.show_mode is ShowMode.SEND:
             logger.debug(

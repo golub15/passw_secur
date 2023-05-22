@@ -5,18 +5,18 @@ from pathlib import Path
 
 from app.settings import Settings
 
-appdata_path = os.path.join(Path.home(), '.' + __package__)
+appdata_path = os.path.join(Path.home(), "." + __package__)
 
 settings = Settings(
     _env_file="../dev.env",
     _env_file_encoding="utf-8",
 )
 
-__version__ = '0.0.1'
+__version__ = "0.0.1"
 
-if platform.system() == 'Windows':
+if platform.system() == "Windows":
     pass
-    #asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    # asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 else:
     try:
         import uvloop

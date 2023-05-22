@@ -1,11 +1,20 @@
 from datetime import datetime
 
 from aiogram.types import CallbackQuery, Message
-from aiogram_dialog import (
-    Dialog, LaunchMode, DialogManager, StartMode, Window, )
+from aiogram_dialog import Dialog, DialogManager, LaunchMode, StartMode, Window
 from aiogram_dialog.manager.manager import ManagerImpl
-from aiogram_dialog.widgets.kbd import SwitchTo, Button, ScrollingGroup, Select, Group, Start, Url, NumberedPager, \
-    Cancel, StubScroll
+from aiogram_dialog.widgets.kbd import (
+    Button,
+    Cancel,
+    Group,
+    NumberedPager,
+    ScrollingGroup,
+    Select,
+    Start,
+    StubScroll,
+    SwitchTo,
+    Url,
+)
 from aiogram_dialog.widgets.text import Const, Format, ScrollingText
 
 from app.bot.helper import CustomMM
@@ -44,12 +53,12 @@ page2 = """📌Регистрация в боте:📌
 
 text = {
     1: "📃 1 Страница - Оглавление\n"
-       "📃 2 Страница - Регистрация в боте\n"
-       "📃 3 Страница - Создание и редактироавние записей (аккаунтов)\n"
-       "📃 4 Страница - Защита данных и шифрование",
+    "📃 2 Страница - Регистрация в боте\n"
+    "📃 3 Страница - Создание и редактироавние записей (аккаунтов)\n"
+    "📃 4 Страница - Защита данных и шифрование",
     2: page2,
     3: page3,
-    4: page4
+    4: page4,
 }
 
 
@@ -63,12 +72,12 @@ async def paging_getter(dialog_manager: DialogManager, **_kwargs):
 
 
 async def close(callback: CallbackQuery, button: Button, manager: DialogManager):
-    await manager.reset_stack(remove_keyboard=False)
-    await Message(
-        chat=manager.middleware_data["event_chat"],
-        message_id=manager.current_stack().last_message_id,
-        date=datetime.now(),
-    ).delete()
+    await manager.reset_stack()
+    # await Message(
+    #     chat=manager.middleware_data["event_chat"],
+    #     message_id=manager.current_stack().last_message_id,
+    #     date=datetime.now(),
+    # ).delete()
 
 
 help_dialog = Dialog(
@@ -84,6 +93,6 @@ help_dialog = Dialog(
         Button(Const("❌ Закрыть окно"), id="close", on_click=close),
         state=HelpSG.MAIN_STATE,
         getter=paging_getter,
-        is_input=True
+        is_input=True,
     )
 )
