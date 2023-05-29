@@ -1,5 +1,6 @@
 import asyncio
 import datetime
+import logging
 import time
 
 from tortoise.functions import Count
@@ -10,25 +11,24 @@ from app.sevices.encryption import *
 from app.db.models import *
 from app.sevices.exceptions import *
 
+logger = logging.getLogger(__name__)
+
 
 class MasterPasswordsCached:
     def __init__(self):
         self.MP_cached_data = {}
 
-    async def garbage_collector(self):
-        """
-        This func monitor the cached dictionary with MPs, if a created time over than 7 min, the user key with MP will delete
-        :return:
-        """
-        while True:
-            await asyncio.sleep(60)
-            for tg_id, v in self.MP_cached_data.items():
-                if time.time() - v["time_created"] > 420:
-                    del self.MP_cached_data[tg_id]
+    async def delayed_task_clear_mp(self, tg_id):
+        await asyncio.sleep(10)
+        if tg_id in self.MP_cached_data:
+            logger.debug(f"Reset MP tg={tg_id}")
+            del self.MP_cached_data[tg_id]
 
     async def add_MP(self, tg_id, master_password):
         if tg_id not in self.MP_cached_data:
+            logger.debug(f"Set MP tg={tg_id}")
             self.MP_cached_data[tg_id] = {"MP": master_password, "time_created": time.time()}
+            asyncio.create_task(self.delayed_task_clear_mp(tg_id))
 
     async def get_MP(self, tg_id) -> str:
         try:
@@ -224,6 +224,17 @@ class PasswordManager:
         await self.put_MP(master_password)
         return decrypt_password(encrypted_password, private_key)
 
+    async def check_master_password(self, mp):
+        """
+        if rise InvalidMasterPassword is invalid
+        :param mp:
+        :return:
+        """
+        if self.user.private_master_key is not None:
+            decrypt_private_key(self.user.private_master_key, mp)
+        else:
+            raise InvalidMasterPassword
+
     async def update_account(self, uid, **kwargs):
         account = await AccountRecord.get(user=self.user, uid=uid)
 
@@ -267,3 +278,6 @@ class PasswordManager:
             self.user.welcome = True
             await self.user.save()
         return self.user.welcome
+
+    async def delete_account(self):
+        await self.user.delete()

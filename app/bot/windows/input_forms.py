@@ -133,7 +133,9 @@ class InputForm(MenuPoint):
             )
             info, show_alert = await self.input_checker(dialog_manager)
             if info:
-                await show_msg(info, event)
+                await show_msg(
+                    info,
+                )
 
     async def on_back(self, callback: CallbackQuery, button: Button, dialog_manager: DialogManager):
         if self.dict_data_key in dialog_manager.dialog_data:

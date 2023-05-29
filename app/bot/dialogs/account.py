@@ -4,7 +4,7 @@ from typing import Dict
 
 from aiogram.types import CallbackQuery, Message
 from aiogram_dialog import Dialog, DialogManager
-from aiogram_dialog.widgets.common import Whenable
+from aiogram_dialog.widgets.common import Whenable, ManagedWidget
 from aiogram_dialog.widgets.input import MessageInput
 from aiogram_dialog.widgets.kbd import (
     Button,
@@ -73,7 +73,7 @@ async def edit_item_save(
 
 async def group_checked(
     callback: CallbackQuery,
-    widget: ManagedRadioAdapter,
+    widget: ManagedWidget,
     dialog_manager: DialogManager,
     item_id: str,
 ):
@@ -183,7 +183,6 @@ account_dialog = Dialog(
     ),
     InputForm(
         Const("Введите новый логин"),
-        Const("⚠ Только латиница и цифры"),
         back_state=AccountSG.MAIN_STATE,
         state=AccountSG.EDIT_LOGIN_STATE,
         input_done=edit_item_save,

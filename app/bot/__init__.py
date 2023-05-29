@@ -12,6 +12,7 @@ from aiogram.types import (
     ErrorEvent,
     Message,
     Update,
+    User,
 )
 from aiogram_dialog import DialogManager, StartMode
 from aiogram_dialog.api.exceptions import UnknownIntent
@@ -25,6 +26,7 @@ from app.bot.dialogs.help import help_dialog
 from app.bot.dialogs.menu import main_dialog
 from app.bot.dialogs.settings import change_mp_dialog, settings_dialog
 from app.bot.states import AccountSG, HelpSG, MainSG
+from app.sevices.exceptions import InvalidMasterPassword
 from app.sevices.manager import PasswordManager, MasterPasswordsCached
 
 main_router = Router()
@@ -42,9 +44,11 @@ async def show_gui(
     password_manager: PasswordManager,
     state=MainSG.MAIN_STATE,
 ):
+    chat: User = User.get_current()
     if await password_manager.welcome():
         await dialog_manager.start(state, mode=StartMode.RESET_STACK)
     else:
+        logger.info(f"New User, name={chat.full_name}")
         await dialog_manager.start(MainSG.HELLO_STATE, mode=StartMode.RESET_STACK)
 
 
@@ -88,7 +92,7 @@ async def setup_bot_commands(bot: Bot):
 
 @main_router.startup()
 async def on_startup(bot: Bot):
-    asyncio.create_task(mp_cached.garbage_collector())
+    logger.info("Setup bot commands")
     await setup_bot_commands(bot)
 
 
@@ -113,6 +117,18 @@ async def start(message: Message, dialog_manager: DialogManager, password_manage
 async def start(message: Message, dialog_manager: DialogManager, password_manager: PasswordManager):
     await message.delete()
     await dialog_manager.start(AccountSG.MAIN_STATE, data={"uid": await password_manager.create_account()})
+
+
+@main_router.message(Command(commands=["delete_account"]))
+async def start(message: Message, dialog_manager: DialogManager, password_manager: PasswordManager):
+    if len(message.text.split()) == 2:
+        master_password = message.text.split()[1]
+        try:
+            await password_manager.check_master_password(master_password)
+            await password_manager.delete_account()
+            logger.info(f"Deleted user tg_id={message.from_user.id}")
+        except InvalidMasterPassword:
+            pass
 
 
 # подключение диалогов

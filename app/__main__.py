@@ -16,6 +16,14 @@ from app.db import close_orm, run_orm
 
 logger = logging.getLogger(__package__)
 
+coloredlogs.install(level=logging.DEBUG, fmt="%(asctime)s %(name)s %(levelname)s %(message)s")
+
+logging.getLogger("asyncio").setLevel(logging.INFO)
+logging.getLogger("aiogram").setLevel(logging.INFO)
+logging.getLogger("tortoise").setLevel(logging.INFO)
+logging.getLogger("aiogram_dialog").setLevel(logging.INFO)
+
+
 """
 1. Форматированеи текста и испр ошибок
 2. убрать папка- ..
@@ -44,8 +52,6 @@ async def on_shutdown(dispatcher: Dispatcher, bot: Bot):
 
 
 async def main():
-    coloredlogs.install(level=logging.INFO, fmt="%(asctime)s %(name)s %(levelname)s %(message)s")
-    logging.basicConfig(level=logging.INFO)
     logger.info("Start")
 
     await run_orm()
