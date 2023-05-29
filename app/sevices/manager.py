@@ -19,7 +19,7 @@ class MasterPasswordsCached:
         self.MP_cached_data = {}
 
     async def delayed_task_clear_mp(self, tg_id):
-        await asyncio.sleep(10)
+        await asyncio.sleep(420)
         if tg_id in self.MP_cached_data:
             logger.debug(f"Reset MP tg={tg_id}")
             del self.MP_cached_data[tg_id]

@@ -2,7 +2,6 @@ from datetime import datetime
 
 from aiogram.types import CallbackQuery, Message
 from aiogram_dialog import Dialog, DialogManager, LaunchMode, StartMode, Window
-from aiogram_dialog.manager.manager import ManagerImpl
 from aiogram_dialog.widgets.kbd import (
     Button,
     Cancel,
