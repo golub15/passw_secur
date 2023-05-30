@@ -174,4 +174,4 @@ class InputForm(MenuPoint):
         except (AssertionError, ValueError) as msg:
             return f"❌ {msg}", True
         except Exception as e:
-            return f"❌ Фатальная ошибка: {e}"
+            return f"❌ Фатальная ошибка: {e}", True
