@@ -100,6 +100,10 @@ class PasswordManager:
         try:
             account = await self.user.accounts.all().get(uid=password_uid)
             user = await User.get(id=to_user)
+
+            if user.public_key is None:
+                raise UserNotFound
+
             password = await self.get_account_password(password_uid, master_password)
             encrypted_password = encrypt_password(password, user.public_key)
             await AccountShared.create(origin=account, to_user=user, encrypted_password=encrypted_password)
@@ -207,7 +211,7 @@ class PasswordManager:
             result["group_uid"] = str(result["group_uid"])
 
         result["modified_time_str"] = (
-            result["modified"] + datetime.timedelta(hours=self.settings.tz)
+                result["modified"] + datetime.timedelta(hours=self.settings.tz)
         ).strftime("%d.%m.%y %H:%M:%S")
 
         return result
