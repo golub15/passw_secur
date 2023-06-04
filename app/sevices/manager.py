@@ -283,5 +283,5 @@ class PasswordManager:
             await self.user.save()
         return self.user.welcome
 
-    async def delete_account(self):
+    async def delete_app_account(self):
         await self.user.delete()

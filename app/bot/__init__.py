@@ -125,7 +125,7 @@ async def start(message: Message, dialog_manager: DialogManager, password_manage
         master_password = message.text.split()[1]
         try:
             await password_manager.check_master_password(master_password)
-            await password_manager.delete_account()
+            await password_manager.delete_app_account()
             logger.info(f"Deleted user tg_id={message.from_user.id}")
         except InvalidMasterPassword:
             pass
